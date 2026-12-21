@@ -26,6 +26,8 @@ jobs:
         run: npm run typecheck
 
       - name: Build macOS DMG & ZIP (Apple Silicon + Intel)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run dist:mac -- --publish never
 
       - name: Upload macOS artifacts

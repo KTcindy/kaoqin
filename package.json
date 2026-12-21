@@ -84,7 +84,7 @@
       "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     },
     "dmg": {
-      "title": "${productName} ${version}"
+      "title": "FeishuAttendance-${version}-${arch}"
     }
   }
 }
