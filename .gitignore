@@ -1,0 +1,19 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-electron/
+release/
+
+# 敏感考勤/工资 Excel 数据与导出结果（切勿上传到 GitHub）
+*.xlsx
+*.xls
+*.csv
+个人考勤_*/
+工资结算导出_*/
+考勤汇总导出_*/
+
+# 系统与编辑器缓存
+.DS_Store
+Thumbs.db
+*.log
+~$*
