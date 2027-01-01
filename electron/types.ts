@@ -118,6 +118,7 @@ export interface PayrollRuleConfig {
   latePenalty11To30: number;         // 迟到 11-30 分钟罚款（30 元/次）
   latePenaltyOver30: number;         // 迟到 30 分钟以上罚款（50 元/次）
   missingPunchPenalty: number;       // 漏打卡/缺卡罚款（10 元/次）
+  missingPunchFreeQuota: number;     // 每月免费漏打卡次数（默认 3 次，超出部分才扣钱）
   fullAttendanceMaxLateCount: number;// 累计迟到达到此次数取消全勤（3 次）
   fullAttendanceMaxLateMinutes: number; // 累计迟到超过此分钟数取消全勤（60 分钟）
   autoAbsentPenalty: boolean;        // 是否自动计算旷工扣款与罚款（默认关闭避免飞书未补卡误扣）
@@ -132,6 +133,7 @@ export const DEFAULT_PAYROLL_RULES: PayrollRuleConfig = {
   latePenalty11To30: 30,
   latePenaltyOver30: 50,
   missingPunchPenalty: 10,
+  missingPunchFreeQuota: 3,
   fullAttendanceMaxLateCount: 3,
   fullAttendanceMaxLateMinutes: 60,
   autoAbsentPenalty: true,

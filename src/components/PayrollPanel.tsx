@@ -139,7 +139,8 @@ function computeRow(
   }
 
   const missingCount = emp.totalMissingPunches;
-  const missingDeduction = missingCount * rules.missingPunchPenalty;
+  const chargeableMissing = Math.max(0, missingCount - rules.missingPunchFreeQuota);
+  const missingDeduction = chargeableMissing * rules.missingPunchPenalty;
 
   const reasons: string[] = [];
   if (emp.lateCount >= rules.fullAttendanceMaxLateCount) reasons.push(`迟到${emp.lateCount}次`);
@@ -997,6 +998,7 @@ export const PayrollPanel: React.FC<PayrollPanelProps> = ({
               { key: 'latePenalty11To30' as const, label: '迟到11-30分(元/次)' },
               { key: 'latePenaltyOver30' as const, label: '迟到>30分(元/次)' },
               { key: 'missingPunchPenalty' as const, label: '缺卡/漏打卡(元/次)' },
+              { key: 'missingPunchFreeQuota' as const, label: '每月免费缺卡(次)' },
               { key: 'fullAttendanceMaxLateCount' as const, label: '取消全勤迟到次数' },
               { key: 'fullAttendanceMaxLateMinutes' as const, label: '取消全勤累计分钟' },
             ].map((item) => (

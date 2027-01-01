@@ -116,6 +116,7 @@ export interface PayrollRuleConfig {
   latePenalty11To30: number;
   latePenaltyOver30: number;
   missingPunchPenalty: number;
+  missingPunchFreeQuota: number;
   fullAttendanceMaxLateCount: number;
   fullAttendanceMaxLateMinutes: number;
   autoAbsentPenalty: boolean;
@@ -130,6 +131,7 @@ export const DEFAULT_PAYROLL_RULES: PayrollRuleConfig = {
   latePenalty11To30: 30,
   latePenaltyOver30: 50,
   missingPunchPenalty: 10,
+  missingPunchFreeQuota: 3,
   fullAttendanceMaxLateCount: 3,
   fullAttendanceMaxLateMinutes: 60,
   autoAbsentPenalty: true,
