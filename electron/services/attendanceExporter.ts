@@ -71,6 +71,8 @@ const SUMMARY_HEADERS = [
   '下班缺卡',
   '总缺卡次数',
   '旷工天数',
+  '请假天数',
+  '请假日期',
   '缺勤时长(小时)',
   '补卡次数',
   '加班总时长(小时)',
@@ -136,6 +138,8 @@ function writeSummarySheet(
       e.missingOutCount,
       e.totalMissingPunches,
       e.absentDays,
+      e.leaveDays || 0,
+      e.leaveDateText || '',
       e.absenceHours,
       e.cardRepairCount,
       e.overtimeTotalHours,
@@ -184,9 +188,10 @@ function writeSummarySheet(
       [18, employees.reduce((s, e) => s + e.missingOutCount, 0)],
       [19, employees.reduce((s, e) => s + e.totalMissingPunches, 0)],
       [20, Number(employees.reduce((s, e) => s + e.absentDays, 0).toFixed(1))],
-      [21, Number(employees.reduce((s, e) => s + e.absenceHours, 0).toFixed(1))],
-      [22, employees.reduce((s, e) => s + e.cardRepairCount, 0)],
-      [23, Number(employees.reduce((s, e) => s + e.overtimeTotalHours, 0).toFixed(1))],
+      [21, Number(employees.reduce((s, e) => s + (e.leaveDays || 0), 0).toFixed(1))],
+      [23, Number(employees.reduce((s, e) => s + e.absenceHours, 0).toFixed(1))],
+      [24, employees.reduce((s, e) => s + e.cardRepairCount, 0)],
+      [25, Number(employees.reduce((s, e) => s + e.overtimeTotalHours, 0).toFixed(1))],
     ]);
     for (let c = 1; c <= totalCols; c++) {
       const cell = tr.getCell(c);
@@ -399,9 +404,90 @@ export async function exportSummaryWorkbook(
   const wsDaily = wb.addWorksheet('每日打卡明细');
   writeDailyMatrixSheet(wsDaily, data, employees);
 
+  if (data.leaveEntries && data.leaveEntries.length > 0) {
+    const wsLeave = wb.addWorksheet('请假名单统计');
+    writeLeaveSummarySheet(wsLeave, data);
+  }
+
   fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
   await wb.xlsx.writeFile(outputPath);
   return outputPath;
+}
+
+/** 导出与参考图二一致的分组请假名单统计表 */
+function writeLeaveSummarySheet(
+  ws: ExcelJS.Worksheet,
+  data: AttendanceWorkbookData,
+): void {
+  const sections: string[] = [];
+  for (const entry of data.leaveEntries) {
+    if (!sections.includes(entry.section)) sections.push(entry.section);
+  }
+
+  const colCount = 8;
+  let r = 1;
+  for (const sec of sections) {
+    ws.mergeCells(r, 1, r, colCount);
+    const secCell = ws.getCell(r, 1);
+    secCell.value = sec;
+    secCell.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: 'FF1F4E79' } };
+    secCell.fill = fillSolid('E2E8F0');
+    secCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    secCell.border = THIN_BORDER;
+    ws.getRow(r).height = 28;
+    r++;
+
+    const headers = ['姓名', '日期', '请假天数', '请假原因', '其他', '全天缺卡(天)', '半天缺卡(次)', '匹配状态'];
+    headers.forEach((h, i) => {
+      const c = ws.getCell(r, i + 1);
+      c.value = h;
+      c.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = HEADER_FILL;
+      c.alignment = { horizontal: 'center', vertical: 'middle' };
+      c.border = THIN_BORDER;
+    });
+    ws.getRow(r).height = 24;
+    r++;
+
+    const groupEntries = data.leaveEntries.filter((e) => e.section === sec);
+    for (const e of groupEntries) {
+      const vals = [
+        e.name,
+        e.dateText || '-',
+        e.leaveDaysText,
+        e.reason || '-',
+        e.other || '',
+        e.fullMissingDays,
+        e.halfMissingCount,
+        e.matched ? '已匹配考勤' : '考勤表未找到',
+      ];
+      vals.forEach((v, cIdx) => {
+        const cell = ws.getCell(r, cIdx + 1);
+        cell.value = v;
+        cell.font = { name: FONT_NAME, size: 9, color: { argb: 'FF24292F' } };
+        cell.alignment = { horizontal: cIdx === 1 ? 'left' : 'center', vertical: 'middle', wrapText: true };
+        cell.border = THIN_BORDER;
+        if (!e.matched) {
+          cell.fill = LATE_FILL;
+        } else if (cIdx === 2 && e.leaveDays > 0) {
+          cell.fill = MISSING_FILL;
+          cell.font = { name: FONT_NAME, size: 9, bold: true, color: { argb: 'FF991B1B' } };
+        }
+      });
+      ws.getRow(r).height = 22;
+      r++;
+    }
+    r++; // 分组之间空一行
+  }
+
+  ws.getColumn(1).width = 12;
+  ws.getColumn(2).width = 30;
+  ws.getColumn(3).width = 12;
+  ws.getColumn(4).width = 12;
+  ws.getColumn(5).width = 16;
+  ws.getColumn(6).width = 13;
+  ws.getColumn(7).width = 13;
+  ws.getColumn(8).width = 14;
 }
 
 export async function exportIndividualWorkbook(

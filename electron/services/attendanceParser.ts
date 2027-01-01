@@ -7,6 +7,7 @@ import type {
   DateColumn,
   DayType,
   EmployeeAttendance,
+  LeaveEntry,
   ShiftType,
 } from '../types';
 
@@ -355,6 +356,9 @@ export async function loadAttendanceExcel(filePath: string): Promise<AttendanceW
       dailyMissingDays,
       nightPunchDays,
       dayPunchDays,
+      leaveDays: 0,
+      leaveDateText: '',
+      leaveReason: '',
       dailyRecords,
     };
 
@@ -389,13 +393,171 @@ export async function loadAttendanceExcel(filePath: string): Promise<AttendanceW
     }
   }
 
+  // 解析 Sheet2 请假名单，并结合缺卡记录自动统计请假日期与天数（参照图二格式）
+  const leaveSheet =
+    workbook.worksheets.slice(1).find((s) => s.name.includes('请假')) ??
+    (workbook.worksheets.length >= 2 ? workbook.worksheets[1] : undefined);
+
+  const leaveEntries = leaveSheet
+    ? parseLeaveSheet(leaveSheet, employees)
+    : [];
+
   return {
     sourcePath: filePath,
     fileName,
     sheetName: ws.name,
+    leaveSheetName: leaveSheet?.name,
     monthLabel,
     dates,
     employees,
+    leaveEntries,
     groups: Array.from(groupSet).sort(),
   };
+}
+
+/** 将 YYYY-MM-DD 日期列表格式化为图二风格：如 "12.1、12.14-12.15、12.25号" */
+function formatLeaveDates(isoDates: string[]): string {
+  if (isoDates.length === 0) return '';
+  const parsed = isoDates
+    .map((d) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+      if (!m) return null;
+      return { month: parseInt(m[2], 10), day: parseInt(m[3], 10) };
+    })
+    .filter((x): x is { month: number; day: number } => x !== null);
+
+  if (parsed.length === 0) return '';
+
+  const parts: string[] = [];
+  let start = parsed[0];
+  let prev = parsed[0];
+
+  for (let i = 1; i < parsed.length; i++) {
+    const cur = parsed[i];
+    if (cur.month === prev.month && cur.day === prev.day + 1) {
+      prev = cur;
+    } else {
+      parts.push(
+        start.day === prev.day
+          ? `${start.month}.${start.day}`
+          : `${start.month}.${start.day}-${prev.month}.${prev.day}`,
+      );
+      start = cur;
+      prev = cur;
+    }
+  }
+  parts.push(
+    start.day === prev.day
+      ? `${start.month}.${start.day}`
+      : `${start.month}.${start.day}-${prev.month}.${prev.day}`,
+  );
+
+  return `${parts.join('、')}号`;
+}
+
+function formatDaysNum(days: number): string {
+  if (days === 0) return '0天';
+  return `${Number.isInteger(days) ? days : Number(days.toFixed(1))}天`;
+}
+
+/** 从 Sheet2（请假名单）解析分组与姓名，并与 Sheet1 缺卡日期匹配统计 */
+function parseLeaveSheet(
+  ws: ExcelJS.Worksheet,
+  employees: EmployeeAttendance[],
+): LeaveEntry[] {
+  const empByName = new Map<string, EmployeeAttendance>();
+  for (const emp of employees) {
+    empByName.set(emp.name.trim(), emp);
+  }
+
+  const entries: LeaveEntry[] = [];
+  let currentSection = ws.name || '请假登记';
+  let nameCol = 1;
+  let reasonCol = 7;
+  let otherCol = 9;
+  const seenInSection = new Set<string>();
+
+  for (let r = 1; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const aText = toStr(extractCellValue(row.getCell(1).value));
+    if (!aText) continue;
+
+    // 跳过合并单元格的重复行：如果 A 列单元格不是合并区域的主单元格，跳过
+    const cellA = row.getCell(1);
+    if (cellA.isMerged && cellA.master && Number(cellA.master.row) !== r) {
+      continue;
+    }
+
+    // 分组标题行（如：12月夜班请假登记 / 12月白班请假登记 / 12月团长请假登记）
+    if (aText.includes('请假登记') || aText.includes('请假名单')) {
+      currentSection = aText;
+      seenInSection.clear();
+      continue;
+    }
+
+    // 表头行：动态定位「姓名 / 请假原因 / 其他」列号
+    if (aText === '姓名') {
+      for (let c = 1; c <= ws.columnCount; c++) {
+        const hdr = toStr(extractCellValue(row.getCell(c).value));
+        if (hdr === '姓名') nameCol = c;
+        else if (hdr.includes('原因')) reasonCol = c;
+        else if (hdr === '其他' || hdr === '备注') otherCol = c;
+      }
+      continue;
+    }
+
+    const name = toStr(extractCellValue(row.getCell(nameCol).value));
+    if (!name || name === '姓名' || name === '合计') continue;
+
+    const dedupeKey = `${currentSection}::${name}`;
+    if (seenInSection.has(dedupeKey)) continue;
+    seenInSection.add(dedupeKey);
+
+    const reason = toStr(extractCellValue(row.getCell(reasonCol).value));
+    const other = toStr(extractCellValue(row.getCell(otherCol).value));
+    const emp = empByName.get(name);
+
+    let fullMissingDays = 0;
+    let halfMissingCount = 0;
+    const missingDates: string[] = [];
+
+    if (emp) {
+      for (const rec of emp.dailyRecords) {
+        if (rec.isMissingIn && rec.isMissingOut) {
+          fullMissingDays += 1;
+          missingDates.push(rec.date);
+        } else if (rec.isMissingIn || rec.isMissingOut) {
+          halfMissingCount += 1;
+          missingDates.push(rec.date);
+        }
+      }
+    }
+
+    const leaveDays = Number((fullMissingDays + halfMissingCount * 0.5).toFixed(1));
+    const dateText = formatLeaveDates(missingDates);
+    const leaveDaysText = formatDaysNum(leaveDays);
+
+    if (emp) {
+      emp.leaveDays = leaveDays;
+      emp.leaveDateText = dateText;
+      emp.leaveReason = reason;
+    }
+
+    entries.push({
+      section: currentSection,
+      name,
+      matchedName: emp ? emp.name : '',
+      reason,
+      other,
+      dateText,
+      leaveDays,
+      leaveDaysText,
+      fullMissingDays,
+      halfMissingCount,
+      shift: emp ? emp.shift : '',
+      matched: Boolean(emp),
+    });
+  }
+
+  return entries;
 }

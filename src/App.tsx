@@ -5,6 +5,7 @@ import {
   Download,
   Users,
   AlertTriangle,
+  CalendarOff,
   Wallet,
   Search,
   RefreshCw,
@@ -15,11 +16,12 @@ import {
 import { StatCards } from './components/StatCards';
 import { AttendanceTable } from './components/AttendanceTable';
 import { AbnormalPanel } from './components/AbnormalPanel';
+import { LeavePanel } from './components/LeavePanel';
 import { EmployeeDetailModal } from './components/EmployeeDetailModal';
 import { PayrollPanel } from './components/PayrollPanel';
 import type { AttendanceWorkbookData, EmployeeAttendance, PayrollRow } from './types/attendance';
 
-type ActiveTab = 'overview' | 'abnormal' | 'payroll';
+type ActiveTab = 'overview' | 'abnormal' | 'leave' | 'payroll';
 
 const EMPTY_EMPLOYEES: EmployeeAttendance[] = [];
 
@@ -215,6 +217,7 @@ export default function App() {
   const navItems: Array<{ id: ActiveTab; label: string; icon: React.ElementType; badge?: string | number }> = [
     { id: 'overview', label: '考勤汇总', icon: Users, badge: filteredEmployees.length || undefined },
     { id: 'abnormal', label: '异常明细', icon: AlertTriangle, badge: abnormalCount || undefined },
+    { id: 'leave', label: '请假名单', icon: CalendarOff, badge: data?.leaveEntries?.length || undefined },
     { id: 'payroll', label: '薪资结算', icon: Wallet, badge: data ? data.employees.length : undefined },
   ];
 
@@ -414,6 +417,15 @@ export default function App() {
               {activeTab === 'abnormal' && (
                 <AbnormalPanel
                   employees={filteredEmployees}
+                  onSelectEmployee={setSelectedEmp}
+                />
+              )}
+
+              {activeTab === 'leave' && (
+                <LeavePanel
+                  leaveSheetName={data.leaveSheetName}
+                  leaveEntries={data.leaveEntries ?? []}
+                  employees={data.employees}
                   onSelectEmployee={setSelectedEmp}
                 />
               )}

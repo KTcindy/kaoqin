@@ -270,6 +270,9 @@ export function buildPayrollRowFromAttendance(
   if (emp.absentDays > 0) {
     reasons.push(`旷工${emp.absentDays}天`);
   }
+  if ((emp.leaveDays || 0) >= 0.5) {
+    reasons.push(`请假${emp.leaveDays}天`);
+  }
   if (rules.excludeNewOrLeftFullAttendance && monthLabel) {
     if (emp.hireDate && emp.hireDate.startsWith(monthLabel)) reasons.push('本月新入职');
     if (emp.leaveDate && emp.leaveDate.startsWith(monthLabel)) reasons.push('本月离职');
@@ -313,7 +316,7 @@ export function buildPayrollRowFromAttendance(
     positionAllowance: tpl?.positionAllowance ?? 0,
     performanceSalary: tpl?.performanceSalary ?? 0,
     commission: tpl?.commission ?? 0,
-    leaveDays: 0,
+    leaveDays: emp.leaveDays || 0,
     leaveDeduction: 0,
     lateCount: emp.lateCount,
     lateDeduction,

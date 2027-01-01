@@ -70,7 +70,26 @@ export interface EmployeeAttendance {
   nightPunchDays: number;
   dayPunchDays: number;
 
+  leaveDays: number;
+  leaveDateText: string;
+  leaveReason: string;
+
   dailyRecords: DailyRecord[];
+}
+
+export interface LeaveEntry {
+  section: string;
+  name: string;
+  matchedName: string;
+  reason: string;
+  other: string;
+  dateText: string;
+  leaveDays: number;
+  leaveDaysText: string;
+  fullMissingDays: number;
+  halfMissingCount: number;
+  shift: ShiftType | '';
+  matched: boolean;
 }
 
 export interface DateColumn {
@@ -82,9 +101,11 @@ export interface AttendanceWorkbookData {
   sourcePath: string;
   fileName: string;
   sheetName: string;
+  leaveSheetName?: string;
   monthLabel: string;
   dates: DateColumn[];
   employees: EmployeeAttendance[];
+  leaveEntries: LeaveEntry[];
   groups: string[];
 }
 

@@ -145,6 +145,7 @@ function computeRow(
   if (emp.lateCount >= rules.fullAttendanceMaxLateCount) reasons.push(`迟到${emp.lateCount}次`);
   if (emp.lateTotalMinutes > rules.fullAttendanceMaxLateMinutes) reasons.push(`迟到${emp.lateTotalMinutes}分`);
   if (emp.absentDays > 0) reasons.push(`旷工${emp.absentDays}天`);
+  if ((emp.leaveDays || 0) >= 0.5) reasons.push(`请假${emp.leaveDays}天`);
   if (rules.excludeNewOrLeftFullAttendance && monthLabel) {
     if (emp.hireDate && emp.hireDate.startsWith(monthLabel)) reasons.push('本月新入职');
     if (emp.leaveDate && emp.leaveDate.startsWith(monthLabel)) reasons.push('本月离职');
@@ -186,9 +187,8 @@ function computeRow(
     positionAllowance: tpl?.positionAllowance ?? 0,
     performanceSalary: tpl?.performanceSalary ?? 0,
     commission: tpl?.commission ?? 0,
-    leaveDays: 0,
-    leaveDeduction: 0,
-    lateCount: emp.lateCount,
+    leaveDays: emp.leaveDays || 0,
+    leaveDeduction: 0,  lateCount: emp.lateCount,
     lateDeduction,
     missingDeduction,
     earlyLeaveDeduction: 0,
