@@ -527,13 +527,13 @@ function parseLeaveSheet(
           fullMissingDays += 1;
           missingDates.push(rec.date);
         } else if (rec.isMissingIn || rec.isMissingOut) {
+          // 单边缺卡不计入请假，仅记录次数供核对
           halfMissingCount += 1;
-          missingDates.push(rec.date);
         }
       }
     }
 
-    const leaveDays = Number((fullMissingDays + halfMissingCount * 0.5).toFixed(1));
+    const leaveDays = fullMissingDays;
     const dateText = formatLeaveDates(missingDates);
     const leaveDaysText = formatDaysNum(leaveDays);
 

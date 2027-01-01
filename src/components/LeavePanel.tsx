@@ -63,7 +63,7 @@ export const LeavePanel: React.FC<LeavePanelProps> = ({
             合计请假：<strong className="text-rose-700">{totalLeaveDays}</strong> 天
           </span>
           <span className="text-slate-400">
-            统计规则：Sheet2 在册人员，全天缺卡计 1 天、单边缺卡计 0.5 天
+            统计规则：Sheet2 在册人员，仅全天都未打卡（全天缺卡）计 1 天请假
           </span>
         </div>
         {unmatchedCount > 0 && (
@@ -91,7 +91,7 @@ export const LeavePanel: React.FC<LeavePanelProps> = ({
                   <th className="px-3 py-2 text-center font-semibold w-24">请假天数</th>
                   <th className="px-3 py-2 text-center font-semibold w-24">请假原因</th>
                   <th className="px-3 py-2 text-center font-semibold w-32">其他</th>
-                  <th className="px-3 py-2 text-center font-semibold w-28">全天/半天缺卡</th>
+                  <th className="px-3 py-2 text-center font-semibold w-32">全天缺卡 / 单边缺卡</th>
                   <th className="px-3 py-2 text-center font-semibold w-28">匹配状态</th>
                   <th className="px-3 py-2 text-center font-semibold w-20">操作</th>
                 </tr>
