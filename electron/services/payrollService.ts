@@ -255,8 +255,10 @@ export function buildPayrollRowFromAttendance(
     }
   }
 
-  // 缺卡/漏打卡扣款：每人每月前 N 次（默认 3 次）免费，超出部分按 10 元/次扣款
-  const missingCount = emp.totalMissingPunches;
+  // 缺卡/漏打卡扣款：先扣除 Sheet2 请假天数（全天未打卡，每日2次缺卡）对应的缺卡，避免与请假混淆；
+  // 剩余实际漏打卡每人每月前 N 次（默认 3 次）免费，超出部分按 10 元/次扣款
+  const leaveMissingPunches = Math.round((emp.leaveDays || 0) * 2);
+  const missingCount = Math.max(0, emp.totalMissingPunches - leaveMissingPunches);
   const chargeableMissing = Math.max(0, missingCount - rules.missingPunchFreeQuota);
   const missingDeduction = chargeableMissing * rules.missingPunchPenalty;
 
