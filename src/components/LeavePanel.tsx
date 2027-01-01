@@ -41,9 +41,9 @@ export const LeavePanel: React.FC<LeavePanelProps> = ({
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-400 flex flex-col items-center justify-center flex-1">
         <CalendarOff className="w-10 h-10 mb-3 text-slate-300" />
-        <div className="text-sm font-medium text-slate-600">当前考勤表未检测到请假名单（Sheet 2）</div>
+        <div className="text-sm font-medium text-slate-600">当前考勤表暂无全天未打卡（请假）人员</div>
         <div className="text-xs text-slate-400 mt-1">
-          请确保飞书考勤 Excel 的第 2 个工作表包含请假名单（如「12月请假名单」），系统会自动匹配缺卡并统计请假天数。
+          统计规则：仅以「全天都未打卡（缺卡(-),缺卡(-)）」自动计为请假（1 天/天），不依赖 Sheet 2。
         </div>
       </div>
     );
@@ -54,16 +54,16 @@ export const LeavePanel: React.FC<LeavePanelProps> = ({
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-sm shrink-0">
         <div className="flex flex-wrap items-center gap-4 text-xs">
           <span className="font-semibold text-slate-800">
-            来源工作表：{leaveSheetName || 'Sheet 2'}
+            请假自动统计（按班次分组）
           </span>
           <span className="text-slate-600">
-            名单人数：<strong className="text-slate-900">{leaveEntries.length}</strong> 人
+            请假人数：<strong className="text-slate-900">{leaveEntries.length}</strong> 人
           </span>
           <span className="text-slate-600">
             合计请假：<strong className="text-rose-700">{totalLeaveDays}</strong> 天
           </span>
           <span className="text-slate-400">
-            统计规则：Sheet2 在册人员，仅全天都未打卡（全天缺卡）计 1 天请假
+            统计规则：仅全天都未打卡（全天缺卡）计 1 天请假，不依赖 Sheet 2
           </span>
         </div>
         {unmatchedCount > 0 && (

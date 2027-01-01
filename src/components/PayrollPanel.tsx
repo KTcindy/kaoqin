@@ -138,7 +138,7 @@ function computeRow(
     }
   }
 
-  // 扣除 Sheet2 请假天数（每日 2 次缺卡），避免把请假当成漏打卡重复扣款
+  // 扣除全天未打卡请假天数（每日 2 次缺卡），避免把请假当成漏打卡重复扣款
   const leaveMissingPunches = Math.round((emp.leaveDays || 0) * 2);
   const missingCount = Math.max(0, emp.totalMissingPunches - leaveMissingPunches);
   const chargeableMissing = Math.max(0, missingCount - rules.missingPunchFreeQuota);

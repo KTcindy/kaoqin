@@ -437,7 +437,7 @@ function writeLeaveSummarySheet(
     ws.getRow(r).height = 28;
     r++;
 
-    const headers = ['姓名', '日期', '请假天数', '请假原因', '其他', '全天缺卡(天)', '半天缺卡(次)', '匹配状态'];
+    const headers = ['姓名', '日期', '请假天数', '请假原因', '考勤组', '全天缺卡(天)', '单边缺卡(次)', '状态'];
     headers.forEach((h, i) => {
       const c = ws.getCell(r, i + 1);
       c.value = h;

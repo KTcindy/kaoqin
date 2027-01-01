@@ -393,20 +393,14 @@ export async function loadAttendanceExcel(filePath: string): Promise<AttendanceW
     }
   }
 
-  // 解析 Sheet2 请假名单，并结合缺卡记录自动统计请假日期与天数（参照图二格式）
-  const leaveSheet =
-    workbook.worksheets.slice(1).find((s) => s.name.includes('请假')) ??
-    (workbook.worksheets.length >= 2 ? workbook.worksheets[1] : undefined);
-
-  const leaveEntries = leaveSheet
-    ? parseLeaveSheet(leaveSheet, employees)
-    : [];
+  // 统一按「全天都未打卡（缺卡(-),缺卡(-)）」自动统计请假，不依赖 Sheet2 请假名单
+  const leaveEntries = buildLeaveEntriesFromAttendance(employees);
 
   return {
     sourcePath: filePath,
     fileName,
     sheetName: ws.name,
-    leaveSheetName: leaveSheet?.name,
+    leaveSheetName: undefined,
     monthLabel,
     dates,
     employees,
@@ -460,104 +454,54 @@ function formatDaysNum(days: number): string {
   return `${Number.isInteger(days) ? days : Number(days.toFixed(1))}天`;
 }
 
-/** 从 Sheet2（请假名单）解析分组与姓名，并与 Sheet1 缺卡日期匹配统计 */
-function parseLeaveSheet(
-  ws: ExcelJS.Worksheet,
+/** 仅依据每日考勤记录中「全天都未打卡（缺卡(-),缺卡(-)）」统计请假人员与天数，不依赖 Sheet2 */
+function buildLeaveEntriesFromAttendance(
   employees: EmployeeAttendance[],
 ): LeaveEntry[] {
-  const empByName = new Map<string, EmployeeAttendance>();
-  for (const emp of employees) {
-    empByName.set(emp.name.trim(), emp);
-  }
-
   const entries: LeaveEntry[] = [];
-  let currentSection = ws.name || '请假登记';
-  let nameCol = 1;
-  let reasonCol = 7;
-  let otherCol = 9;
-  const seenInSection = new Set<string>();
 
-  for (let r = 1; r <= ws.rowCount; r++) {
-    const row = ws.getRow(r);
-    const aText = toStr(extractCellValue(row.getCell(1).value));
-    if (!aText) continue;
-
-    // 跳过合并单元格的重复行：如果 A 列单元格不是合并区域的主单元格，跳过
-    const cellA = row.getCell(1);
-    if (cellA.isMerged && cellA.master && Number(cellA.master.row) !== r) {
-      continue;
-    }
-
-    // 分组标题行（如：12月夜班请假登记 / 12月白班请假登记 / 12月团长请假登记）
-    if (aText.includes('请假登记') || aText.includes('请假名单')) {
-      currentSection = aText;
-      seenInSection.clear();
-      continue;
-    }
-
-    // 表头行：动态定位「姓名 / 请假原因 / 其他」列号
-    if (aText === '姓名') {
-      for (let c = 1; c <= ws.columnCount; c++) {
-        const hdr = toStr(extractCellValue(row.getCell(c).value));
-        if (hdr === '姓名') nameCol = c;
-        else if (hdr.includes('原因')) reasonCol = c;
-        else if (hdr === '其他' || hdr === '备注') otherCol = c;
-      }
-      continue;
-    }
-
-    const name = toStr(extractCellValue(row.getCell(nameCol).value));
-    if (!name || name === '姓名' || name === '合计') continue;
-
-    const dedupeKey = `${currentSection}::${name}`;
-    if (seenInSection.has(dedupeKey)) continue;
-    seenInSection.add(dedupeKey);
-
-    const reason = toStr(extractCellValue(row.getCell(reasonCol).value));
-    const other = toStr(extractCellValue(row.getCell(otherCol).value));
-    const emp = empByName.get(name);
-
+  for (const emp of employees) {
     let fullMissingDays = 0;
     let halfMissingCount = 0;
     const missingDates: string[] = [];
 
-    if (emp) {
-      for (const rec of emp.dailyRecords) {
-        if (rec.isMissingIn && rec.isMissingOut) {
-          fullMissingDays += 1;
-          missingDates.push(rec.date);
-        } else if (rec.isMissingIn || rec.isMissingOut) {
-          // 单边缺卡不计入请假，仅记录次数供核对
-          halfMissingCount += 1;
-        }
+    for (const rec of emp.dailyRecords) {
+      if (rec.isMissingIn && rec.isMissingOut) {
+        fullMissingDays += 1;
+        missingDates.push(rec.date);
+      } else if (rec.isMissingIn || rec.isMissingOut) {
+        halfMissingCount += 1;
       }
     }
 
-    const leaveDays = fullMissingDays;
     const dateText = formatLeaveDates(missingDates);
-    const leaveDaysText = formatDaysNum(leaveDays);
+    emp.leaveDays = fullMissingDays;
+    emp.leaveDateText = dateText;
+    emp.leaveReason = fullMissingDays > 0 ? '全天未打卡' : '';
 
-    if (emp) {
-      emp.leaveDays = leaveDays;
-      emp.leaveDateText = dateText;
-      emp.leaveReason = reason;
+    if (fullMissingDays > 0) {
+      entries.push({
+        section: emp.shift === '夜班' ? '夜班请假统计' : '白班请假统计',
+        name: emp.name,
+        matchedName: emp.name,
+        reason: '全天未打卡',
+        other: emp.attendanceGroup,
+        dateText,
+        leaveDays: fullMissingDays,
+        leaveDaysText: formatDaysNum(fullMissingDays),
+        fullMissingDays,
+        halfMissingCount,
+        shift: emp.shift,
+        matched: true,
+      });
     }
-
-    entries.push({
-      section: currentSection,
-      name,
-      matchedName: emp ? emp.name : '',
-      reason,
-      other,
-      dateText,
-      leaveDays,
-      leaveDaysText,
-      fullMissingDays,
-      halfMissingCount,
-      shift: emp ? emp.shift : '',
-      matched: Boolean(emp),
-    });
   }
+
+  // 夜班在前、白班在后，方便查看与导出
+  entries.sort((a, b) => {
+    if (a.section !== b.section) return a.section === '夜班请假统计' ? -1 : 1;
+    return b.leaveDays - a.leaveDays;
+  });
 
   return entries;
 }
